@@ -9,6 +9,9 @@ venv/
 env/
 ENV/
 
+# uv 自动生成的锁文件；依赖以 requirements*.txt 为准
+uv.lock
+
 # Build artifacts
 build/
 dist/

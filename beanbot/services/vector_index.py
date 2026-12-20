@@ -106,10 +106,12 @@ class VectorIndexManager:
     async def search(self, user: dict, text: str, limit: int = 5) -> list[str]:
         if not self.settings.embedding_enabled:
             return []
+        # 取出这个用户还没完成的后台任务集合,没有就给空元组
         pending = tuple(self._pending.get(str(user["id"]), ()))
         if pending:
             await asyncio.gather(*pending, return_exceptions=True)
         try:
+            # 取出当前消息的向量
             query = (await self.embedder.embed([text]))[0]
             with self._connect(user) as db:
                 rows = db.execute("SELECT content,embedding FROM vectors").fetchall()

@@ -1,6 +1,6 @@
 beancount==3.2.3
 beanquery==0.2.0
-fastapi>=0.115,<1
+fastapi>=0.141,<1
 uvicorn>=0.34,<1
 pydantic-settings>=2.8,<3
 langchain>=1,<2

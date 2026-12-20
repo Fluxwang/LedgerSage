@@ -521,7 +521,7 @@
 }
 .inputbox {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 10px;
   border: 1px solid var(--line-strong);
   border-radius: 10px;

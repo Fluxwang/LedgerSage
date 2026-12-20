@@ -21,12 +21,22 @@ from beancount.parser.printer import EntryPrinter
 
 from beanbot.config import Settings
 from beanbot.exceptions import AccountNotFound, LedgerWriteConflict, NotFound
+from beanbot.gateways.ledger.accounts import account_matches, normalize_prefix
 from beanbot.gateways.ledger.ids import decode_transaction_id, encode_transaction_id
 from beanbot.gateways.ledger.inputs import TransactionInput
-from beanbot.gateways.ledger.accounts import account_matches, normalize_prefix
-from beanbot.gateways.ledger.periods import BUDGET_PERIODS, period_bounds, today as _today
+from beanbot.gateways.ledger.periods import (
+    BUDGET_PERIODS,
+    period_bounds,
+)
+from beanbot.gateways.ledger.periods import (
+    today as _today,
+)
 from beanbot.gateways.ledger.repo import (
-    commit_only, git, init_repo, ledger_root, scaffold_ledger,
+    commit_only,
+    git,
+    init_repo,
+    ledger_root,
+    scaffold_ledger,
 )
 
 K = TypeVar("K")
@@ -183,7 +193,9 @@ class Ledger:
                 break
         if order_by == "amount_desc" and group_by == "none":
             # 先全量排序再截取，否则只是在最近 limit 笔里挑最大
-            result = sorted(result, key=lambda row: Decimal(row["amount"]), reverse=True)[:limit]
+            result = sorted(
+                result, key=lambda row: Decimal(row["amount"]), reverse=True
+            )[:limit]
         if group_by != "none":
             grouped: dict[str, Decimal] = {}
             for row in result:
@@ -210,7 +222,11 @@ class Ledger:
                 ]
             names = dict(self.accounts_with_names())
             return [
-                {"group": key, "display_name": names.get(key) or key, "amount": str(amount)}
+                {
+                    "group": key,
+                    "display_name": names.get(key) or key,
+                    "amount": str(amount),
+                }
                 for key, amount in sorted(grouped.items())
             ]
         return result
@@ -480,14 +496,14 @@ class Ledger:
     def _preview_position(self, relative: Path) -> dict:
         """上文包含追加时的分隔空行，使原文与新增行的行号连续。"""
         target = self.root / relative
-        existing = target.read_text(encoding='utf-8') if target.exists() else ''
-        before = (existing + '\n').splitlines() if existing else []
+        existing = target.read_text(encoding="utf-8") if target.exists() else ""
+        before = (existing + "\n").splitlines() if existing else []
         start = max(0, len(before) - self.context_lines)
         if self.context_lines and not any(line.strip() for line in before[start:]):
             start = next((i for i in range(start - 1, -1, -1) if before[i].strip()), 0)
         return {
-            'insert_at_line': existing.count('\n') + (2 if existing else 1),
-            'context_before': before[start:] if self.context_lines else [],
+            "insert_at_line": existing.count("\n") + (2 if existing else 1),
+            "context_before": before[start:] if self.context_lines else [],
         }
 
     def preview(
@@ -633,9 +649,12 @@ class Ledger:
     def _validate(
         self, transactions: Iterable[TransactionInput]
     ) -> list[TransactionInput]:
+        """在落盘前做检查: 每笔交易用到的两个账户都必须在账本里开过户，否则直接报错"""
+
         batch = list(transactions)
         accounts = self.accounts
         parents = self.parent_accounts
+        # 遍历时同时拿到序号和元素, 序号从1 开始
         for index, transaction in enumerate(batch, 1):
             for field in ("from_account", "to_account"):
                 account = getattr(transaction, field)
@@ -755,13 +774,29 @@ class Ledger:
         effective_date: date | None = None,
         currency: str = "CNY",
     ) -> dict:
+        """追加一条预算指令到 budgets.bean 并提交 git，commit 失败时把文件截回原样。
+        Args:
+            account: 预算挂在哪个账户上，必须已开户
+            amount: 预算金额，必须大于 0
+            period: 预算周期，weekly / monthly / yearly
+            effective_date: 生效日期，默认今天
+            currency: 币种
+        Returns:
+            写入回执
+            示例：{"commit": "a1b2c3d", "file": "budgets.bean", "line": '2026-12-09 custom "budget" Expenses:Food "monthly" 2000.00 CNY'}
+        Raises:
+            AccountNotFound: 账户不存在
+            LedgerWriteConflict: 金额或周期不合法，或 git 提交失败
+        """
         self._validate_budget(account, amount, period)
+        # 加锁
         async with self._lock:
             target = self.root / "budgets.bean"
             line = (
                 self.budget_line(account, amount, period, effective_date, currency)
                 + "\n"
             )
+            # 通过获取当前文件有多少字节，写坏了可以退回去
             before = target.stat().st_size if target.exists() else 0
             with target.open("a", encoding="utf-8") as stream:
                 stream.write(("\n" if before else "") + line)

@@ -56,6 +56,16 @@ def role_history(ledger: Ledger, field: str) -> list[tuple[str, str]]:
 
 
 def candidates(ledger: Ledger, transaction: dict, field: str, limit: int) -> list[dict]:
+    """按商户历史和全局使用频次，给交易某一侧排出候选账户，用于追问和待确认编辑。
+    Args:
+        ledger: 用户账本
+        transaction: 待补全的交易草稿
+        field: 要补的一侧，from_account / to_account
+        limit: 最多返回几个候选
+    Returns:
+        候选账户列表，最可能的在前
+        示例：[{"account": "Assets:WeChat", "display_name": "微信"}, ...]
+    """
     history = role_history(ledger, field)
     merchant = {
         item.account: item.count
@@ -92,4 +102,3 @@ def preview_accounts(
         }
         for item in transactions
     ]
-

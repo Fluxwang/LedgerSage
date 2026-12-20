@@ -7,15 +7,14 @@ from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import Field
 
 from beanbot.api.auth import CurrentUser
 from beanbot.gateways.ledger import Ledger, period_bounds
-from beanbot.gateways.ledger.repo import ledger_root
-from beanbot.gateways.ledger.status import ledger_status
 from beanbot.gateways.ledger.accounts import account_matches
 from beanbot.gateways.ledger.history import write_history
+from beanbot.gateways.ledger.repo import ledger_root
 from beanbot.gateways.ledger.statements import income_statement
+from beanbot.gateways.ledger.status import ledger_status
 
 router = APIRouter()
 
@@ -58,7 +57,7 @@ def status(request: Request, user: CurrentUser):
     return ledger_status(ledger_root(request.app.state.settings, user))
 
 
-@router.get('/ledger/history')
+@router.get("/ledger/history")
 def history(request: Request, user: CurrentUser):
     ledger = user_ledger(request, user)
     return write_history(ledger, request.app.state.settings.ledger_history_limit)
@@ -75,9 +74,7 @@ def trend_months(today: date, count: int = TREND_MONTHS) -> list[date]:
 
 
 @router.get("/accounts")
-async def accounts(
-    request: Request, user: CurrentUser, prefix: str = ""
-):
+async def accounts(request: Request, user: CurrentUser, prefix: str = ""):
     return [
         {"account": account, "display_name": display_name}
         for account, display_name in user_ledger(request, user).accounts_with_names()
@@ -127,17 +124,13 @@ async def transactions(
 
 
 @router.get("/transactions/{transaction_id}/raw")
-async def transaction_raw(
-    transaction_id: str, request: Request, user: CurrentUser
-):
+async def transaction_raw(transaction_id: str, request: Request, user: CurrentUser):
     """删除确认弹窗要展示的账本原文。"""
     return user_ledger(request, user).transaction_source(transaction_id)
 
 
 @router.delete("/transactions/{transaction_id}")
-async def delete_transaction(
-    transaction_id: str, request: Request, user: CurrentUser
-):
+async def delete_transaction(transaction_id: str, request: Request, user: CurrentUser):
     """从账本原文里移除整笔交易；返回的 commit 可以喂给 undo（ADR 0013）。"""
     return await user_ledger(request, user).delete(transaction_id)
 
@@ -225,7 +218,10 @@ def parse_month(value: str, field: str) -> date:
 
 @router.get("/statements/income")
 async def statements_income(
-    request: Request, user: CurrentUser, start: str | None = None, end: str | None = None
+    request: Request,
+    user: CurrentUser,
+    start: str | None = None,
+    end: str | None = None,
 ):
     """收支表：账户层级 × 月的发生额矩阵，不经过 Agent（ADR 0006）。"""
     today = date.today()

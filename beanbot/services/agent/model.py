@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from datetime import date
 from typing import Protocol
-from pydantic import BaseModel, Field
+
 from langchain_openai import ChatOpenAI
+from pydantic import BaseModel, Field
 
 from beanbot.config import Settings
 from beanbot.services.agent.classify import Classification, classify_prompt
@@ -13,16 +14,19 @@ from beanbot.services.agent.extract import ExtractedTransaction, Money
 from beanbot.services.agent.query import TransactionQuery
 
 
+# extract() 的结构化输出：从一句话里抽出的一笔或多笔交易。
 class ExtractBatch(BaseModel):
     transactions: list[ExtractedTransaction]
 
 
+# budget() 的结构化输出：预算设置。抽不到的字段留 None，由下游追问。
 class BudgetPlan(BaseModel):
     account: str | None = None
     amount: Money | None = Field(default=None, gt=0)
     period: str = "monthly"
 
 
+# query() 的结构化输出：选哪个固定查询工具，以及它的参数。
 class QueryPlan(BaseModel):
     tool: str = "query_transactions"
     arguments: TransactionQuery | None = None
@@ -39,7 +43,9 @@ class AgentModel(Protocol):
         examples: list[str],
         today: date,
     ) -> ExtractBatch: ...
-    async def query(self, message: str, accounts: list[tuple[str, str | None]], today: date) -> QueryPlan: ...
+    async def query(
+        self, message: str, accounts: list[tuple[str, str | None]], today: date
+    ) -> QueryPlan: ...
     async def budget(
         self, message: str, accounts: list[tuple[str, str | None]]
     ) -> BudgetPlan: ...
@@ -79,7 +85,9 @@ class OpenAIAgentModel:
         )
         return ExtractBatch.model_validate(await runnable.ainvoke(prompt))
 
-    async def query(self, message: str, accounts: list[tuple[str, str | None]], today: date) -> QueryPlan:
+    async def query(
+        self, message: str, accounts: list[tuple[str, str | None]], today: date
+    ) -> QueryPlan:
         runnable = self.chat.with_structured_output(QueryPlan)
         return QueryPlan.model_validate(
             await runnable.ainvoke(

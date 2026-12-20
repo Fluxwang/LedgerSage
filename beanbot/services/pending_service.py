@@ -163,6 +163,7 @@ class PendingWriteService:
             if self.vectors:
                 self.vectors.add_in_background(user, receipt["entries"])
         else:
+            # | 为字典合并运算符
             receipt = await ledger.set_budget(
                 payload["account"],
                 Decimal(str(payload["amount"])),

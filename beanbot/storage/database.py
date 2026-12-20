@@ -199,10 +199,13 @@ class Database:
     def claim_pending(self, pending_id: str, user_id: str) -> bool:
         """把 pending 原子地改成 confirming，抢到返回 True。"""
         with self.connect() as db:
-            return db.execute(
-                "UPDATE pending_writes SET status='confirming' WHERE id=? AND user_id=? AND status='pending'",
-                (pending_id, user_id),
-            ).rowcount == 1
+            return (
+                db.execute(
+                    "UPDATE pending_writes SET status='confirming' WHERE id=? AND user_id=? AND status='pending'",
+                    (pending_id, user_id),
+                ).rowcount
+                == 1
+            )
 
     def release_pending(self, pending_id: str) -> None:
         """落盘失败时把 confirming 退回 pending，允许重试。"""
@@ -255,7 +258,9 @@ class Database:
             "id": uuid4().hex,
             "user_id": user_id,
             "thread_id": thread_id,
-            "title": message[:self.conversation_title_auto_length] if message else "新对话",
+            "title": message[: self.conversation_title_auto_length]
+            if message
+            else "新对话",
             "created_at": now(),
             "last_active_at": now(),
             "active_run_id": None,
@@ -271,10 +276,13 @@ class Database:
     def rename_session(self, user_id: str, thread_id: str, title: str) -> bool:
         """只改当前用户仍存在的对话标题，不改变活跃顺序。"""
         with self.connect() as db:
-            return db.execute(
-                "UPDATE sessions SET title=? WHERE user_id=? AND thread_id=? AND deleted_at IS NULL",
-                (title, user_id, thread_id),
-            ).rowcount == 1
+            return (
+                db.execute(
+                    "UPDATE sessions SET title=? WHERE user_id=? AND thread_id=? AND deleted_at IS NULL",
+                    (title, user_id, thread_id),
+                ).rowcount
+                == 1
+            )
 
     def delete_session(self, user_id: str, thread_id: str) -> bool:
         """软删除与丢弃待确认写入在同一事务中完成，保留其余审计数据。"""
