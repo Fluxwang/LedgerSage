@@ -606,6 +606,7 @@ class AgentGraph:
                 input_state,
                 config,
                 stream_mode="updates",  # 刚跑完的节点返回了什么
+                durability="sync",
             ):
                 duration_ms = int((perf_counter() - node_started) * 1000)
                 node_started = perf_counter()
