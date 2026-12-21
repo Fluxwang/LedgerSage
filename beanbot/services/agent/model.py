@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Protocol
+from typing import Literal, Protocol
 
 from langchain_openai import ChatOpenAI
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from beanbot.config import Settings
 from beanbot.services.agent.classify import Classification, classify_prompt
@@ -19,11 +19,30 @@ class ExtractBatch(BaseModel):
     transactions: list[ExtractedTransaction]
 
 
+BudgetPeriod = Literal["weekly", "monthly", "yearly"]
+
+# 模型常把周期写成中文或单数，先归一成账本认的三个值。
+PERIOD_ALIASES = {
+    "week": "weekly", "每周": "weekly", "周": "weekly", "每星期": "weekly",
+    "month": "monthly", "每月": "monthly", "月": "monthly", "每个月": "monthly",
+    "year": "yearly", "annual": "yearly", "annually": "yearly",
+    "每年": "yearly", "年": "yearly", "每年度": "yearly",
+}
+
+
 # budget() 的结构化输出：预算设置。抽不到的字段留 None，由下游追问。
 class BudgetPlan(BaseModel):
     account: str | None = None
     amount: Money | None = Field(default=None, gt=0)
-    period: str = "monthly"
+    period: BudgetPeriod = "monthly"
+
+    @field_validator("period", mode="before")
+    @classmethod
+    def normalize_period(cls, value):
+        if value is None or not str(value).strip():
+            return "monthly"
+        text = str(value).strip().casefold()
+        return PERIOD_ALIASES.get(text, text)
 
 
 # query() 的结构化输出：选哪个固定查询工具，以及它的参数。
@@ -108,6 +127,7 @@ class OpenAIAgentModel:
         runnable = self.chat.with_structured_output(BudgetPlan)
         return BudgetPlan.model_validate(
             await runnable.ainvoke(
-                f"抽取追加式预算设置。账户：{accounts}\n消息：{message}"
+                "抽取追加式预算设置。period 只能是 weekly、monthly 或 yearly，"
+                f"没说周期就用 monthly。账户：{accounts}\n消息：{message}"
             )
         )

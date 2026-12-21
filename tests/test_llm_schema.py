@@ -73,3 +73,13 @@ async def test_extract_resolves_yesterday_against_the_supplied_current_date():
     batch = await model.extract('昨天的地铁6块', [], [], today=date(2026, 9, 17))
 
     assert batch.transactions[0].date == date(2026, 9, 16)
+
+
+def test_budget_period_is_an_enum_and_common_aliases_are_normalized():
+    period = BudgetPlan.model_json_schema()['properties']['period']
+    assert period['enum'] == ['weekly', 'monthly', 'yearly']
+    for raw, expected in [('每月', 'monthly'), ('Month', 'monthly'), (None, 'monthly'),
+                          ('', 'monthly'), ('每周', 'weekly'), ('annual', 'yearly')]:
+        assert BudgetPlan.model_validate({'period': raw}).period == expected
+    with pytest.raises(ValueError):
+        BudgetPlan.model_validate({'period': 'quarterly'})
